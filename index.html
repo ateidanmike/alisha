@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>License Registry</title>
+<meta name="description" content="A company registration status lookup. Type a company registration number and the page shows its status, the pending stage and remarks; records are added, edited and deleted in a form beside a ruled register table. Looks like a clean planning-office ledger with brick-red accents. Also called an application status checker, registration tracker or license register.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, official, exact — a registrar's ledger.
+   IDEA: the status counter at a registry office: give the number, get the slip.
+   PICTURE: the lookup slip with the four status lines, then the ruled register.
+   COLOUR and TYPE: stone ground, black ink, brick accent, white panels; Schibsted Grotesk.
+   LAYOUT: lookup and slip on top, register table below. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--ink:light-dark(#141414,#ece8e2);--mut:light-dark(#5d5853,#a49d94);--pan:light-dark(#fff,#211e1b);--rule:light-dark(#d4cfc8,#38332e);--brick:light-dark(#c8371e,#e8593e);--ok:light-dark(#1f6b3a,#5fc285);--warn:light-dark(#9a6a00,#e0b340);--off:light-dark(#6b6560,#8f8880)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,3.5vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{min-height:44px;padding:0 18px;border:1.5px solid var(--ink);background:transparent;border-radius:4px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn.pri{background:var(--brick);border-color:var(--brick);color:#fff}.btn:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header.band{padding-bottom:12px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0;font-weight:700;text-wrap:balance}
+.sub{color:var(--mut);margin:6px 0 0}
+</style>
+<header class="band"><div class="wrap top">
+  <div><h1>License Registry</h1><p class="sub">Enter a company registration number to check its status.</p></div>
+  <button class="btn pri" id="addBtn">+ New record</button>
+</div></header>
+
+<style>
+.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px;align-items:start}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+.look{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.look input{min-height:56px;font-size:18px;padding:0 16px;border:1.5px solid var(--ink);border-radius:4px;background:var(--pan);text-transform:uppercase;letter-spacing:.02em}
+.look input::placeholder{text-transform:none;letter-spacing:0}
+.hint{font-size:14px;color:var(--mut);margin-top:8px}
+.slip{background:var(--pan);border:1.5px solid var(--ink);border-radius:4px;padding:22px;min-height:220px}
+.slip .idle{color:var(--mut);margin:0}
+.res{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);font-size:17px}
+.res dt{font-weight:700;padding:12px 18px 12px 0;border-bottom:1px solid var(--rule);white-space:nowrap}
+.res dd{margin:0;padding:12px 0;border-bottom:1px solid var(--rule);overflow-wrap:anywhere}
+.res dt:first-of-type,.res dd:first-of-type{border-top:2px solid var(--ink)}
+.pill{display:inline-block;font-weight:700;letter-spacing:.02em;padding:2px 10px;border-radius:3px;color:#fff;background:var(--off)}
+.p-APPROVED,.p-REGISTERED{background:var(--ok)}.p-PENDING,.p-QUERIED{background:var(--warn)}.p-REJECTED{background:var(--brick)}
+.slip .meta{font-size:13px;color:var(--mut);margin-top:12px}
+.acts{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+</style>
+<section class="band" style="padding-block:0 24px"><div class="wrap hero">
+  <div>
+    <form class="look" id="lookForm">
+      <input id="q" placeholder="Company registration no., e.g. PVT-PQ1EJKJD" autocomplete="off" aria-label="Company registration number">
+      <button class="btn pri" type="submit" style="min-height:56px">Check</button>
+    </form>
+    <p class="hint">You can also search the register below by company name or remarks.</p>
+  </div>
+  <div class="slip" id="slip" aria-live="polite"><p class="idle">The status for the number you enter will show here.</p></div>
+</div></section>
+
+<style>
+.reg{background:var(--pan);border:1.5px solid var(--ink);border-radius:4px}
+.regtop{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px;border-bottom:2px solid var(--ink);flex-wrap:wrap}
+.regtop h2{margin:0;font-size:20px}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:500;font-size:13px;color:var(--mut);padding:10px 14px;border-bottom:1px solid var(--ink);white-space:nowrap}
+td{padding:12px 14px;border-bottom:1px solid var(--rule);vertical-align:top}
+tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:light-dark(#f4f1ec,#2a2622)}
+.rn{font-weight:500;white-space:nowrap;font-variant-numeric:tabular-nums}
+.empty{padding:40px 20px;text-align:center;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);padding:10px 14px}
+</style>
+<main class="band" style="padding-top:0"><div class="wrap reg">
+  <div class="regtop"><h2>Register</h2><span class="note" id="mode" style="padding:0"></span><span class="note" id="count" style="padding:0"></span></div>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Registration no.</th><th>Company</th><th>Status</th><th>Pending</th><th>Remarks</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table></div>
+  <div class="empty" id="empty">Loading the register…</div>
+</div></main>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;overflow-y:auto;z-index:10}
+.ov.on{display:flex}
+.dlg{background:var(--pan);border:1.5px solid var(--ink);border-radius:4px;width:100%;max-width:580px;padding:24px}
+.dlg h2{margin:0 0 16px;font-size:24px}
+.f{display:grid;grid-template-columns:1fr 1fr;gap:14px}.f .w{grid-column:1/-1}
+@media(max-width:600px){.f{grid-template-columns:1fr}}
+label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.f input,.f textarea{width:100%;min-height:44px;padding:8px 12px;font-size:16px;border:1.5px solid var(--rule);border-radius:4px;background:var(--bg)}
+.f textarea{min-height:80px;resize:vertical}
+.err{color:var(--brick);font-size:14px;min-height:20px;margin-top:10px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:4px;font-size:15px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+</style>
+<div class="ov" id="ov"><form class="dlg" id="form" novalidate>
+  <h2 id="fTitle">New record</h2>
+  <div class="f">
+    <div class="w"><label for="f_reg">Company registration no. *</label><input id="f_reg" placeholder="PVT-XXXXXXXX" style="text-transform:uppercase"></div>
+    <div class="w"><label for="f_co">Company name</label><input id="f_co"></div>
+    <div><label for="f_status">Status *</label><input id="f_status" list="statuses" style="text-transform:uppercase"></div>
+    <div><label for="f_pending">Pending</label><input id="f_pending" list="stages"></div>
+    <div class="w"><label for="f_remarks">Remarks</label><textarea id="f_remarks"></textarea></div>
+  </div>
+  <datalist id="statuses"><option>APPROVED</option><option>PENDING</option><option>QUERIED</option><option>REJECTED</option><option>REGISTERED</option></datalist>
+  <datalist id="stages"><option>Printing</option><option>Signing</option><option>Review</option><option>Payment</option><option>Name search</option><option>Collection</option><option>None</option></datalist>
+  <div class="err" id="err"></div>
+  <div class="acts"><button class="btn pri" type="submit" id="save">Save record</button><button class="btn" type="button" id="cancel">Cancel</button></div>
+</form></div>
+<div class="toast" id="toast"></div>
+
+<script src="config.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s||'').trim().toUpperCase().replace(/\s+/g,'');
+const cls=s=>/^[A-Z]+$/.test(s)?'p-'+s:'';
+const CFG=window.REGISTRY_CONFIG||{};
+let store=null,recs=[],selId=null,editId=null,confirmDel=false,looked=false;
+
+/* ---------- storage: Supabase when configured, otherwise records.json + this browser ---------- */
+const fromRow=r=>({id:r.id,regNo:r.reg_no,company:r.company||'',status:r.status||'',pending:r.pending||'',remarks:r.remarks||'',createdAt:Date.parse(r.created_at)||0,updatedAt:Date.parse(r.updated_at)||0});
+const toRow=v=>({id:v.id,reg_no:v.regNo,company:v.company,status:v.status,pending:v.pending,remarks:v.remarks,created_at:new Date(v.createdAt).toISOString(),updated_at:new Date(v.updatedAt).toISOString()});
+
+function loadScript(src){return new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=no;document.head.appendChild(s)})}
+
+async function supabaseStore(){
+  await loadScript('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js');
+  const sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseAnonKey);
+  const T=CFG.table||'records';
+  return {
+    label:'Live — shared with everyone',
+    async list(){const{data,error}=await sb.from(T).select('*');if(error)throw error;return data.map(fromRow)},
+    async save(v){const{error}=await sb.from(T).upsert(toRow(v));if(error)throw error},
+    async remove(id){const{error}=await sb.from(T).delete().eq('id',id);if(error)throw error},
+    watch(cb){sb.channel('records-live').on('postgres_changes',{event:'*',schema:'public',table:T},cb).subscribe()}
+  };
+}
+
+function localStore(){
+  const KEY='license-registry-edits';
+  const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch{return{}}};
+  const write=o=>{try{localStorage.setItem(KEY,JSON.stringify(o))}catch{}};
+  let base=null;
+  return {
+    label:'Local — edits are saved in this browser only',
+    async list(){
+      if(!base){try{const r=await fetch('records.json',{cache:'no-store'});base=r.ok?await r.json():[]}catch{base=[]}}
+      const ed=read(),map=new Map(base.map(r=>[r.id,r]));
+      for(const[id,v]of Object.entries(ed)){if(v===null)map.delete(id);else map.set(id,v)}
+      return[...map.values()];
+    },
+    async save(v){const ed=read();ed[v.id]=v;write(ed)},
+    async remove(id){const ed=read();ed[id]=null;write(ed)},
+    watch(){}
+  };
+}
+
+async function refresh(){
+  try{recs=await store.list()}catch(err){$('empty').textContent='Could not load the register: '+(err.message||err);return}
+  if(selId&&!recs.some(r=>r.id===selId))selId=null;
+  if(!selId&&$('q').value){const q=norm($('q').value);const hit=recs.find(r=>norm(r.regNo)===q);if(hit)selId=hit.id}
+  render();
+}
+
+function toast(m){const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('on'),2200)}
+
+function filtered(){
+  const q=$('q').value.trim().toLowerCase();
+  return recs.filter(r=>!q||[r.regNo,r.company,r.status,r.pending,r.remarks].some(v=>String(v||'').toLowerCase().includes(q)))
+    .sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+}
+
+function render(){
+  const list=filtered();
+  $('rows').innerHTML=list.map(r=>`<tr data-id="${esc(r.id)}" class="${r.id===selId?'sel':''}" tabindex="0">
+    <td class="rn">${esc(r.regNo)}</td><td>${esc(r.company||'—')}</td>
+    <td><span class="pill ${cls(r.status)}">${esc(r.status)}</span></td><td>${esc(r.pending||'—')}</td><td>${esc(r.remarks||'—')}</td></tr>`).join('');
+  const e=$('empty');
+  if(!store)e.style.display='block';
+  else if(!recs.length){e.style.display='block';e.textContent='The register is empty. Add the first record with “New record”.'}
+  else if(!list.length){e.style.display='block';e.textContent='No record matches that search.'}
+  else e.style.display='none';
+  $('count').textContent=recs.length?`${list.length} of ${recs.length} records`:'';
+  renderSlip();
+}
+
+function renderSlip(){
+  const el=$('slip'),r=recs.find(x=>x.id===selId);
+  if(!r){
+    const q=norm($('q').value);
+    el.innerHTML=looked&&q?`<p class="idle"><b style="color:var(--ink)">No record found</b> for ${esc(q)}. Check the number and try again.</p>`:'<p class="idle">The status for the number you enter will show here.</p>';
+    return;
+  }
+  el.innerHTML=`<dl class="res">
+    <dt>Company Registration No:</dt><dd>${esc(r.regNo)}</dd>
+    ${r.company?`<dt>Company:</dt><dd>${esc(r.company)}</dd>`:''}
+    <dt>Status:</dt><dd><span class="pill ${cls(r.status)}">${esc(r.status)}</span></dd>
+    <dt>Pending:</dt><dd>${esc(r.pending||'—')}</dd>
+    <dt>Remarks:</dt><dd>${esc(r.remarks||'—')}</dd></dl>
+    ${r.updatedAt?`<div class="meta">Last updated ${esc(new Date(r.updatedAt).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))}</div>`:''}
+    <div class="acts"><button class="btn" id="edBtn">Edit</button><button class="btn" id="delBtn">Delete</button><button class="btn" id="cpBtn">Copy</button></div>`;
+  confirmDel=false;
+  $('edBtn').onclick=()=>openForm(r);
+  $('cpBtn').onclick=async()=>{try{await navigator.clipboard.writeText(`Company Registration No: ${r.regNo}\nStatus: ${r.status}\nPending: ${r.pending||'—'}\nRemarks: ${r.remarks||'—'}`);toast('Copied')}catch{toast('Copy was blocked by the browser')}};
+  $('delBtn').onclick=async e=>{
+    if(!confirmDel){confirmDel=true;e.target.textContent='Confirm delete';e.target.style.cssText='background:var(--brick);border-color:var(--brick);color:#fff';return}
+    try{await store.remove(r.id);selId=null;toast('Record deleted');refresh()}catch(err){toast('Could not delete: '+(err.message||err))}
+  };
+}
+
+function lookup(){
+  looked=true;const q=norm($('q').value);
+  const hit=q&&recs.find(r=>norm(r.regNo)===q);
+  selId=hit?hit.id:null;render();
+}
+
+const F=['reg','co','status','pending','remarks'],K=['regNo','company','status','pending','remarks'];
+function openForm(r){
+  if(!store){toast('The register is still loading');return}
+  editId=r?r.id:null;$('fTitle').textContent=r?'Edit record':'New record';$('err').textContent='';
+  F.forEach((f,i)=>$('f_'+f).value=r?(r[K[i]]||''):(f==='reg'?norm($('q').value):''));
+  $('ov').classList.add('on');setTimeout(()=>$('f_reg').focus(),30);
+}
+const closeForm=()=>$('ov').classList.remove('on');
+
+$('form').addEventListener('submit',async e=>{
+  e.preventDefault();
+  const v={};F.forEach((f,i)=>v[K[i]]=$('f_'+f).value.trim());
+  v.regNo=norm(v.regNo);v.status=v.status.toUpperCase();
+  if(!v.regNo||!v.status){$('err').textContent='Registration number and status are required.';return}
+  if(recs.find(r=>r.id!==editId&&norm(r.regNo)===v.regNo)){$('err').textContent='Another record already uses this registration number.';return}
+  const prev=recs.find(r=>r.id===editId);
+  v.id=editId||v.regNo.replace(/[^A-Z0-9-]/g,'')+'-'+Date.now().toString(36);
+  v.updatedAt=Date.now();v.createdAt=prev?.createdAt||v.updatedAt;
+  $('save').disabled=true;
+  try{await store.save(v);selId=v.id;$('q').value=v.regNo;looked=true;closeForm();toast(editId?'Record updated':'Record added');refresh()}
+  catch(err){$('err').textContent='Could not save: '+(err.message||err)}
+  finally{$('save').disabled=false}
+});
+
+$('lookForm').addEventListener('submit',e=>{e.preventDefault();lookup()});
+$('q').addEventListener('input',()=>{looked=false;const q=norm($('q').value);const hit=q&&recs.find(r=>norm(r.regNo)===q);selId=hit?hit.id:null;render()});
+$('addBtn').onclick=()=>openForm(null);
+$('cancel').onclick=closeForm;
+$('ov').addEventListener('click',e=>{if(e.target.id==='ov')closeForm()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeForm()});
+$('rows').addEventListener('click',e=>{const tr=e.target.closest('tr');if(tr){selId=tr.dataset.id;render();$('slip').scrollIntoView({block:'nearest',behavior:'smooth'})}});
+$('rows').addEventListener('keydown',e=>{if(e.key==='Enter'){const tr=e.target.closest('tr');if(tr){selId=tr.dataset.id;render()}}});
+
+const pre=new URLSearchParams(location.search).get('reg');
+if(pre)$('q').value=norm(pre);
+render();
+
+(async()=>{
+  try{store=(CFG.supabaseUrl&&CFG.supabaseAnonKey)?await supabaseStore():localStore()}
+  catch{store=localStore()}
+  $('mode').textContent=store.label;
+  store.watch(()=>refresh());
+  await refresh();
+  if(pre)lookup();
+})();
+}
+</script>
+</body>
+</html>
