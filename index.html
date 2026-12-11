@@ -80,7 +80,7 @@ tbody tr{cursor:pointer}tbody tr:hover,tbody tr.sel{background:light-dark(#f4f1e
 .note{font-size:13px;color:var(--mut);padding:10px 14px}
 </style>
 <main class="band" style="padding-top:0"><div class="wrap reg">
-  <div class="regtop"><h2>Register</h2><span class="note" id="mode" style="padding:0"></span><span class="note" id="count" style="padding:0"></span></div>
+  <div class="regtop"><h2>Register</h2><span class="note" id="count" style="padding:0"></span></div>
   <div class="scroll"><table class="stack">
     <thead><tr><th>Registration no.</th><th>Company</th><th>Status</th><th>Pending</th><th>Remarks</th></tr></thead>
     <tbody id="rows"></tbody>
@@ -265,7 +265,6 @@ render();
 (async()=>{
   try{store=(CFG.supabaseUrl&&CFG.supabaseAnonKey)?await supabaseStore():localStore()}
   catch{store=localStore()}
-  $('mode').textContent=store.label;
   store.watch(()=>refresh());
   await refresh();
   if(pre)lookup();
