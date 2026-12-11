@@ -208,7 +208,7 @@ function renderSlip(){
     <dt>Status:</dt><dd><span class="pill ${cls(r.status)}">${esc(r.status)}</span></dd>
     <dt>Pending:</dt><dd>${esc(r.pending||'—')}</dd>
     <dt>Remarks:</dt><dd>${esc(r.remarks||'—')}</dd></dl>
-    ${r.updatedAt?`<div class="meta">Last updated ${esc(new Date(r.updatedAt).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))}</div>`:''}
+    <div class="meta">Status as at ${esc(new Date().toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'}))}</div>
     <div class="acts"><button class="btn" id="edBtn">Edit</button><button class="btn" id="delBtn">Delete</button><button class="btn" id="cpBtn">Copy</button></div>`;
   confirmDel=false;
   $('edBtn').onclick=()=>openForm(r);
